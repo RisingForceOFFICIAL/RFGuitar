@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RFGuitar - Guitar to Synth</title>
+<style>
+:root {
+  --bg: #0a0a0a;
+  --bg2: #111;
+  --bg3: #1a1a1a;
+  --accent: #0ea5e9;
+  --accent2: #67e8f9;
+  --text: #fff;
+  --text2: #888;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+.header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+.logo {
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+.logo span { color: var(--accent); }
+.subtitle {
+  color: var(--text2);
+  margin-top: 8px;
+}
+.container {
+  width: 100%;
+  max-width: 800px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.card {
+  background: var(--bg2);
+  border-radius: 16px;
+  padding: 24px;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.card-title {
+  font-size: 14px;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 16px;
+}
+.btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 16px 32px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  width: 100%;
+}
+.btn:hover { background: #0284c7; transform: translateY(-2px); }
+.btn:disabled { background: #333; cursor: not-allowed; transform: none; }
+.btn.active { background: #dc2626; }
+.note-display {
+  text-align: center;
+  padding: 40px;
+}
+.current-note {
+  font-size: 120px;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+  text-shadow: 0 0 60px rgba(14, 165, 233, 0.5);
+}
+.note-freq {
+  font-size: 24px;
+  color: var(--text2);
+  margin-top: 10px;
+}
+.pitch-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+.pitch-bar {
+  flex: 1;
+  height: 20px;
+  background: var(--bg3);
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+}
+.pitch-indicator {
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 100%;
+  background: var(--accent);
+  left: 50%;
+  transform: translateX(-50%);
+  transition: left 0.05s;
+}
+.pitch-center {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 100%;
+  background: rgba(255,255,255,0.3);
+}
+.pitch-label { font-size: 12px; color: var(--text2); width: 30px; }
+.instruments {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+.instrument {
+  background: var(--bg3);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.instrument:hover { border-color: rgba(14, 165, 233, 0.5); }
+.instrument.active { border-color: var(--accent); background: rgba(14, 165, 233, 0.1); }
+.instrument-icon { font-size: 32px; margin-bottom: 8px; }
+.instrument-name { font-size: 13px; color: var(--text); }
+.controls {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.control-group {
+  flex: 1;
+  min-width: 200px;
+}
+.control-label {
+  font-size: 12px;
+  color: var(--text2);
+  margin-bottom: 8px;
+  display: block;
+}
+.slider {
+  width: 100%;
+  height: 8px;
+  -webkit-appearance: none;
+  background: var(--bg3);
+  border-radius: 4px;
+  outline: none;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  background: var(--accent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+select {
+  width: 100%;
+  padding: 12px;
+  background: var(--bg3);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.visualizer {
+  width: 100%;
+  height: 100px;
+  background: var(--bg3);
+  border-radius: 8px;
+  overflow: hidden;
+}
+#waveform { width: 100%; height: 100%; }
+.status {
+  text-align: center;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.status.waiting { background: rgba(255,255,255,0.05); color: var(--text2); }
+.status.listening { background: rgba(14, 165, 233, 0.1); color: var(--accent); }
+.status.error { background: rgba(239, 68, 68, 0.1); color: #ef4444; }
+.keyboard {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  padding: 20px 0;
+  overflow-x: auto;
+}
+.key {
+  width: 36px;
+  height: 120px;
+  background: #fff;
+  border-radius: 0 0 4px 4px;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.key.black {
+  width: 24px;
+  height: 80px;
+  background: #222;
+  margin: 0 -12px;
+  z-index: 1;
+  border-radius: 0 0 3px 3px;
+}
+.key.active { background: var(--accent); }
+.key.black.active { background: var(--accent2); }
+.key-label {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: #666;
+}
+.key.black .key-label { color: #888; }
+@media (max-width: 600px) {
+  .current-note { font-size: 80px; }
+  .instruments { grid-template-columns: repeat(3, 1fr); }
+  .key { width: 28px; height: 100px; }
+  .key.black { width: 18px; height: 60px; margin: 0 -9px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo"><span>RF</span>Guitar</div>
+  <div class="subtitle">Turn your guitar into any instrument</div>
+</div>
+
+<div class="container">
+  <div class="card">
+    <button class="btn" id="startBtn" onclick="toggleListening()">🎸 Start Listening</button>
+    <div class="status waiting" id="status">Click to start — make sure your guitar/mic is connected</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Detected Note</div>
+    <div class="note-display">
+      <div class="current-note" id="currentNote">—</div>
+      <div class="note-freq" id="noteFreq">Play a note...</div>
+    </div>
+    <div class="pitch-meter">
+      <span class="pitch-label">♭</span>
+      <div class="pitch-bar">
+        <div class="pitch-center"></div>
+        <div class="pitch-indicator" id="pitchIndicator"></div>
+      </div>
+      <span class="pitch-label">♯</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Output Instrument</div>
+    <div class="instruments" id="instruments">
+      <div class="instrument active" data-sound="piano" onclick="selectInstrument(this)">
+        <div class="instrument-icon">🎹</div>
+        <div class="instrument-name">Piano</div>
+      </div>
+      <div class="instrument" data-sound="synth" onclick="selectInstrument(this)">
+        <div class="instrument-icon">🎛️</div>
+        <div class="instrument-name">Synth</div>
+      </div>
+      <div class="instrument" data-sound="organ" onclick="selectInstrument(this)">
+        <div class="instrument-icon">🎵</div>
+        <div class="instrument-name">Organ</div>
+      </div>
+      <div class="instrument" data-sound="strings" onclick="selectInstrument(this)">
+        <div class="instrument-icon">🎻</div>
+        <div class="instrument-name">Strings</div>
+      </div>
+      <div class="instrument" data-sound="brass" onclick="selectInstrument(this)">
+        <div class="instrument-icon">🎺</div>
+        <div class="instrument-name">Brass</div>
+      </div>
+      <div class="instrument" data-sound="flute" onclick="selectInstrument(this)">
+        <div class="instrument-icon">🪈</div>
+        <div class="instrument-name">Flute</div>
+      </div>
+      <div class="instrument" data-sound="choir" onclick="selectInstrument(this)">
+        <div class="instrument-icon">🎤</div>
+        <div class="instrument-name">Choir</div>
+      </div>
+      <div class="instrument" data-sound="8bit" onclick="selectInstrument(this)">
+        <div class="instrument-icon">👾</div>
+        <div class="instrument-name">8-Bit</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Settings</div>
+    <div class="controls">
+      <div class="control-group">
+        <label class="control-label">Volume</label>
+        <input type="range" class="slider" id="volume" min="0" max="100" value="70" oninput="updateVolume()">
+      </div>
+      <div class="control-group">
+        <label class="control-label">Sustain</label>
+        <input type="range" class="slider" id="sustain" min="0" max="100" value="50">
+      </div>
+      <div class="control-group">
+        <label class="control-label">Sensitivity</label>
+        <input type="range" class="slider" id="sensitivity" min="0" max="100" value="60" oninput="updateSensitivity()">
+      </div>
+      <div class="control-group">
+        <label class="control-label">Audio Input</label>
+        <select id="audioInput" onchange="changeInput()"></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Waveform</div>
+    <div class="visualizer">
+      <canvas id="waveform"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+// Audio context and nodes
+let audioCtx = null;
+let analyser = null;
+let mediaStream = null;
+let isListening = false;
+let currentSound = 'piano';
+let sensitivity = 0.02;
+let volume = 0.7;
+
+// Note frequencies
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const A4 = 440;
+
+// Active synth notes
+let activeOscillators = {};
+let lastNote = null;
+let lastNoteTime = 0;
+
+// DOM elements
+const startBtn = document.getElementById('startBtn');
+const statusEl = document.getElementById('status');
+const currentNoteEl = document.getElementById('currentNote');
+const noteFreqEl = document.getElementById('noteFreq');
+const pitchIndicator = document.getElementById('pitchIndicator');
+const waveformCanvas = document.getElementById('waveform');
+const waveformCtx = waveformCanvas.getContext('2d');
+
+// Initialize audio input list
+async function initAudioInputs() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const audioInputs = devices.filter(d => d.kind === 'audioinput');
+    const select = document.getElementById('audioInput');
+    select.innerHTML = audioInputs.map((d, i) => 
+      `<option value="${d.deviceId}">${d.label || 'Microphone ' + (i + 1)}</option>`
+    ).join('');
+  } catch (e) {
+    console.error('Could not enumerate devices:', e);
+  }
+}
+initAudioInputs();
+
+// Toggle listening
+async function toggleListening() {
+  if (isListening) {
+    stopListening();
+  } else {
+    await startListening();
+  }
+}
+
+async function startListening() {
+  try {
+    const deviceId = document.getElementById('audioInput').value;
+    
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        deviceId: deviceId ? { exact: deviceId } : undefined,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      }
+    });
+    
+    const source = audioCtx.createMediaStreamSource(mediaStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0.8;
+    source.connect(analyser);
+    
+    isListening = true;
+    startBtn.textContent = '⏹️ Stop Listening';
+    startBtn.classList.add('active');
+    statusEl.textContent = '🎸 Listening... Play your guitar!';
+    statusEl.className = 'status listening';
+    
+    detectPitch();
+    drawWaveform();
+    
+    // Refresh device list (now we have permissions)
+    initAudioInputs();
+  } catch (e) {
+    console.error('Error starting audio:', e);
+    statusEl.textContent = '❌ Could not access microphone: ' + e.message;
+    statusEl.className = 'status error';
+  }
+}
+
+function stopListening() {
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+  }
+  if (audioCtx) {
+    audioCtx.close();
+  }
+  isListening = false;
+  startBtn.textContent = '🎸 Start Listening';
+  startBtn.classList.remove('active');
+  statusEl.textContent = 'Click to start — make sure your guitar/mic is connected';
+  statusEl.className = 'status waiting';
+  currentNoteEl.textContent = '—';
+  noteFreqEl.textContent = 'Play a note...';
+}
+
+// Pitch detection using autocorrelation
+function detectPitch() {
+  if (!isListening) return;
+  
+  const buffer = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buffer);
+  
+  // Check signal level
+  let rms = 0;
+  for (let i = 0; i < buffer.length; i++) {
+    rms += buffer[i] * buffer[i];
+  }
+  rms = Math.sqrt(rms / buffer.length);
+  
+  if (rms > sensitivity) {
+    const pitch = autoCorrelate(buffer, audioCtx.sampleRate);
+    
+    if (pitch > 50 && pitch < 2000) {
+      const noteInfo = frequencyToNote(pitch);
+      
+      // Update display
+      currentNoteEl.textContent = noteInfo.note;
+      noteFreqEl.textContent = `${pitch.toFixed(1)} Hz • Octave ${noteInfo.octave}`;
+      
+      // Update pitch indicator (cents off center)
+      const cents = noteInfo.cents;
+      const indicatorPos = 50 + (cents / 50) * 50; // -50 to +50 cents maps to 0-100%
+      pitchIndicator.style.left = Math.max(0, Math.min(100, indicatorPos)) + '%';
+      
+      // Play the note on synth
+      const fullNote = noteInfo.note + noteInfo.octave;
+      if (fullNote !== lastNote || Date.now() - lastNoteTime > 100) {
+        playNote(pitch, noteInfo);
+        lastNote = fullNote;
+        lastNoteTime = Date.now();
+      }
+    }
+  } else {
+    // Signal too quiet - stop notes
+    stopAllNotes();
+    if (lastNote) {
+      lastNote = null;
+      currentNoteEl.textContent = '—';
+      noteFreqEl.textContent = 'Play a note...';
+      pitchIndicator.style.left = '50%';
+    }
+  }
+  
+  requestAnimationFrame(detectPitch);
+}
+
+// Autocorrelation pitch detection
+function autoCorrelate(buffer, sampleRate) {
+  const SIZE = buffer.length;
+  const MAX_SAMPLES = Math.floor(SIZE / 2);
+  let bestOffset = -1;
+  let bestCorrelation = 0;
+  let foundGoodCorrelation = false;
+  
+  // Find the first point where signal crosses from positive to negative
+  let start = 0;
+  for (let i = 0; i < SIZE / 2; i++) {
+    if (buffer[i] < 0 && buffer[i + 1] >= 0) {
+      start = i;
+      break;
+    }
+  }
+  
+  const correlations = new Float32Array(MAX_SAMPLES);
+  
+  for (let offset = 0; offset < MAX_SAMPLES; offset++) {
+    let correlation = 0;
+    for (let i = 0; i < MAX_SAMPLES; i++) {
+      correlation += Math.abs(buffer[start + i] - buffer[start + i + offset]);
+    }
+    correlation = 1 - (correlation / MAX_SAMPLES);
+    correlations[offset] = correlation;
+    
+    if (correlation > 0.9 && correlation > bestCorrelation) {
+      bestCorrelation = correlation;
+      bestOffset = offset;
+      foundGoodCorrelation = true;
+    } else if (foundGoodCorrelation && correlation < 0.85) {
+      break;
+    }
+  }
+  
+  if (bestOffset === -1) return -1;
+  
+  // Parabolic interpolation for more accuracy
+  const shift = (correlations[bestOffset + 1] - correlations[bestOffset - 1]) /
+    (2 * (2 * correlations[bestOffset] - correlations[bestOffset - 1] - correlations[bestOffset + 1]));
+  
+  return sampleRate / (bestOffset + shift);
+}
+
+// Convert frequency to note name
+function frequencyToNote(freq) {
+  const noteNum = 12 * (Math.log2(freq / A4)) + 69;
+  const note = NOTE_NAMES[Math.round(noteNum) % 12];
+  const octave = Math.floor((Math.round(noteNum) - 12) / 12);
+  const cents = Math.round((noteNum - Math.round(noteNum)) * 100);
+  return { note, octave, cents, noteNum: Math.round(noteNum) };
+}
+
+// Play synthesized note
+function playNote(freq, noteInfo) {
+  stopAllNotes();
+  
+  const sustainVal = document.getElementById('sustain').value / 100;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  
+  // Different waveforms for different instruments
+  switch (currentSound) {
+    case 'piano':
+      osc.type = 'triangle';
+      gain.gain.setValueAtTime(volume * 0.6, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5 + sustainVal * 2);
+      break;
+    case 'synth':
+      osc.type = 'sawtooth';
+      gain.gain.setValueAtTime(volume * 0.4, audioCtx.currentTime);
+      break;
+    case 'organ':
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(volume * 0.5, audioCtx.currentTime);
+      break;
+    case 'strings':
+      osc.type = 'sawtooth';
+      gain.gain.setValueAtTime(0, audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(volume * 0.4, audioCtx.currentTime + 0.1);
+      break;
+    case 'brass':
+      osc.type = 'square';
+      gain.gain.setValueAtTime(volume * 0.3, audioCtx.currentTime);
+      break;
+    case 'flute':
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(volume * 0.5, audioCtx.currentTime);
+      // Add slight vibrato
+      const vibrato = audioCtx.createOscillator();
+      const vibratoGain = audioCtx.createGain();
+      vibrato.frequency.value = 5;
+      vibratoGain.gain.value = 3;
+      vibrato.connect(vibratoGain);
+      vibratoGain.connect(osc.frequency);
+      vibrato.start();
+      break;
+    case 'choir':
+      osc.type = 'triangle';
+      gain.gain.setValueAtTime(0, audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(volume * 0.4, audioCtx.currentTime + 0.15);
+      break;
+    case '8bit':
+      osc.type = 'square';
+      gain.gain.setValueAtTime(volume * 0.25, audioCtx.currentTime);
+      break;
+  }
+  
+  osc.frequency.value = freq;
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  
+  activeOscillators[noteInfo.noteNum] = { osc, gain };
+}
+
+function stopAllNotes() {
+  for (const key in activeOscillators) {
+    const { osc, gain } = activeOscillators[key];
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+    setTimeout(() => osc.stop(), 150);
+  }
+  activeOscillators = {};
+}
+
+// Draw waveform
+function drawWaveform() {
+  if (!isListening) return;
+  
+  const width = waveformCanvas.width = waveformCanvas.offsetWidth * 2;
+  const height = waveformCanvas.height = waveformCanvas.offsetHeight * 2;
+  
+  const buffer = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteTimeDomainData(buffer);
+  
+  waveformCtx.fillStyle = '#1a1a1a';
+  waveformCtx.fillRect(0, 0, width, height);
+  
+  waveformCtx.lineWidth = 2;
+  waveformCtx.strokeStyle = '#0ea5e9';
+  waveformCtx.beginPath();
+  
+  const sliceWidth = width / buffer.length;
+  let x = 0;
+  
+  for (let i = 0; i < buffer.length; i++) {
+    const v = buffer[i] / 128.0;
+    const y = v * height / 2;
+    
+    if (i === 0) {
+      waveformCtx.moveTo(x, y);
+    } else {
+      waveformCtx.lineTo(x, y);
+    }
+    x += sliceWidth;
+  }
+  
+  waveformCtx.stroke();
+  requestAnimationFrame(drawWaveform);
+}
+
+// Instrument selection
+function selectInstrument(el) {
+  document.querySelectorAll('.instrument').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  currentSound = el.dataset.sound;
+}
+
+// Settings
+function updateVolume() {
+  volume = document.getElementById('volume').value / 100;
+}
+
+function updateSensitivity() {
+  sensitivity = (100 - document.getElementById('sensitivity').value) / 3000 + 0.005;
+}
+
+async function changeInput() {
+  if (isListening) {
+    stopListening();
+    await startListening();
+  }
+}
+</script>
+</body>
+</html>
