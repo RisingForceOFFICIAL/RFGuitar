@@ -328,6 +328,10 @@ select {
         <label class="control-label">Audio Input</label>
         <select id="audioInput" onchange="changeInput()"></select>
       </div>
+      <div class="control-group">
+        <label class="control-label">Audio Output</label>
+        <select id="audioOutput" onchange="changeOutput()"></select>
+      </div>
     </div>
   </div>
 
@@ -367,20 +371,29 @@ const pitchIndicator = document.getElementById('pitchIndicator');
 const waveformCanvas = document.getElementById('waveform');
 const waveformCtx = waveformCanvas.getContext('2d');
 
-// Initialize audio input list
-async function initAudioInputs() {
+// Initialize audio device lists
+async function initAudioDevices() {
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
+    
+    // Inputs
     const audioInputs = devices.filter(d => d.kind === 'audioinput');
-    const select = document.getElementById('audioInput');
-    select.innerHTML = audioInputs.map((d, i) => 
+    const inputSelect = document.getElementById('audioInput');
+    inputSelect.innerHTML = audioInputs.map((d, i) => 
       `<option value="${d.deviceId}">${d.label || 'Microphone ' + (i + 1)}</option>`
+    ).join('');
+    
+    // Outputs
+    const audioOutputs = devices.filter(d => d.kind === 'audiooutput');
+    const outputSelect = document.getElementById('audioOutput');
+    outputSelect.innerHTML = audioOutputs.map((d, i) => 
+      `<option value="${d.deviceId}">${d.label || 'Speaker ' + (i + 1)}</option>`
     ).join('');
   } catch (e) {
     console.error('Could not enumerate devices:', e);
   }
 }
-initAudioInputs();
+initAudioDevices();
 
 // Toggle listening
 async function toggleListening() {
@@ -418,11 +431,21 @@ async function startListening() {
     statusEl.textContent = '🎸 Listening... Play your guitar!';
     statusEl.className = 'status listening';
     
+    // Set output device if selected
+    const outputDeviceId = document.getElementById('audioOutput').value;
+    if (outputDeviceId && audioCtx.setSinkId) {
+      try {
+        await audioCtx.setSinkId(outputDeviceId);
+      } catch (e) {
+        console.warn('Could not set initial output device:', e);
+      }
+    }
+    
     detectPitch();
     drawWaveform();
     
     // Refresh device list (now we have permissions)
-    initAudioInputs();
+    initAudioDevices();
   } catch (e) {
     console.error('Error starting audio:', e);
     statusEl.textContent = '❌ Could not access microphone: ' + e.message;
@@ -679,6 +702,28 @@ async function changeInput() {
   if (isListening) {
     stopListening();
     await startListening();
+  }
+}
+
+async function changeOutput() {
+  const deviceId = document.getElementById('audioOutput').value;
+  if (audioCtx && audioCtx.setSinkId) {
+    try {
+      await audioCtx.setSinkId(deviceId);
+      console.log('Audio output changed to:', deviceId);
+    } catch (e) {
+      console.error('Could not change audio output:', e);
+      statusEl.textContent = '⚠️ Could not change output device';
+      statusEl.className = 'status error';
+      setTimeout(() => {
+        if (isListening) {
+          statusEl.textContent = '🎸 Listening... Play your guitar!';
+          statusEl.className = 'status listening';
+        }
+      }, 2000);
+    }
+  } else {
+    console.warn('setSinkId not supported in this browser');
   }
 }
 </script>
